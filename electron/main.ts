@@ -916,6 +916,44 @@ ipcMain.handle(
   }
 );
 
+function cleanVoiceTranscript(rawText: string): string {
+  if (!rawText) return '';
+  let text = rawText.trim();
+
+  // Drop common Whisper silence/pause hallucinations when they make up the whole clip
+  const normalizedLower = text.toLowerCase().replace(/[.!?,]/g, '').trim();
+  const hallucinations = new Set([
+    'thank you',
+    'thanks',
+    'thank you for watching',
+    'thanks for watching',
+    'please subscribe',
+    'subscribe',
+    'bye',
+    'you',
+    'subtitle by',
+    'subtitles by',
+    'amaraorg',
+  ]);
+  if (hallucinations.has(normalizedLower) || /subtitles by|thank you for watching|thanks for watching/i.test(text)) {
+    return '';
+  }
+
+  // Strip filler sounds / hesitation pauses (um, uh, hmm, er, ah)
+  text = text.replace(/\b(u+m+|u+h+|h+m+|e+r+m*|a+h+)\b[,.]?\s*/gi, '');
+  // Collapse pause ellipses and repeated spaces
+  text = text.replace(/\.{3,}/g, ' ').replace(/\s{2,}/g, ' ');
+  // Clean stray spaces before punctuation & stray leading commas/dots
+  text = text.replace(/\s+([,.!?;:])/g, '$1').replace(/^[,.;:\s]+/, '').trim();
+  // Collapse double punctuation created by removing filler words
+  text = text.replace(/([,.!?;:])\1+/g, '$1').replace(/,\s*\./g, '.');
+
+  if (text.length > 0 && /^[a-z]/.test(text)) {
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  return text.trim();
+}
+
 ipcMain.handle(
   'notes:transcribe-audio',
   async (
@@ -945,7 +983,12 @@ ipcMain.handle(
       const form = new FormData();
       form.append('file', blob, `voice-note.${ext}`);
       form.append('model', 'whisper-large-v3-turbo');
-      form.append('response_format', 'json');
+      form.append('response_format', 'verbose_json');
+      form.append('temperature', '0');
+      form.append(
+        'prompt',
+        'Clean dictated note with natural punctuation and capitalization.'
+      );
       if (language && language !== 'auto') {
         form.append('language', language);
       }
@@ -968,7 +1011,25 @@ ipcMain.handle(
         return { error: msg };
       }
 
-      return { text: typeof data?.text === 'string' ? data.text.trim() : '' };
+      // Filter out pause/silence segments using Whisper confidence metrics when available
+      let combinedText = '';
+      if (Array.isArray(data?.segments) && data.segments.length > 0) {
+        const kept = data.segments.filter((seg: any) => {
+          const noSpeech = typeof seg?.no_speech_prob === 'number' ? seg.no_speech_prob : 0;
+          const avgLogProb = typeof seg?.avg_logprob === 'number' ? seg.avg_logprob : 0;
+          if (noSpeech > 0.65) return false;
+          if (avgLogProb < -1.1) return false;
+          return true;
+        });
+        combinedText = kept
+          .map((seg: any) => (typeof seg?.text === 'string' ? seg.text.trim() : ''))
+          .filter(Boolean)
+          .join(' ');
+      } else {
+        combinedText = typeof data?.text === 'string' ? data.text.trim() : '';
+      }
+
+      return { text: cleanVoiceTranscript(combinedText) };
     } catch (err: any) {
       if (err?.name === 'AbortError') {
         return { error: 'Transcription timed out. Check your internet connection.' };

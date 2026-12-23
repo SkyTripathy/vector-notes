@@ -71,9 +71,95 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [loadingBackups, setLoadingBackups] = useState(false);
 
   const cloud = settings.cloudSync || { provider: 'none', autoSync: true };
-  const voiceTyping = settings.voiceTyping || { groqApiKey: '', language: 'auto' };
+  const voiceTyping = settings.voiceTyping || { groqApiKey: '', language: 'auto', deviceId: '' };
   const [githubTokenInput, setGithubTokenInput] = useState(cloud.githubToken || '');
   const [groqKeyInput, setGroqKeyInput] = useState(voiceTyping.groqApiKey || '');
+  const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
+  const [isTestingMic, setIsTestingMic] = useState(false);
+  const [testMicLevel, setTestMicLevel] = useState(0);
+  const testMicStreamRef = useRef<MediaStream | null>(null);
+  const testMicCtxRef = useRef<AudioContext | null>(null);
+  const testMicRafRef = useRef<number | null>(null);
+
+  const stopTestMic = () => {
+    if (testMicRafRef.current !== null) {
+      cancelAnimationFrame(testMicRafRef.current);
+      testMicRafRef.current = null;
+    }
+    if (testMicCtxRef.current) {
+      testMicCtxRef.current.close().catch(() => {});
+      testMicCtxRef.current = null;
+    }
+    if (testMicStreamRef.current) {
+      testMicStreamRef.current.getTracks().forEach((t) => t.stop());
+      testMicStreamRef.current = null;
+    }
+    setIsTestingMic(false);
+    setTestMicLevel(0);
+  };
+
+  const refreshAudioDevices = async (requestLabels = false) => {
+    try {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      if (requestLabels && navigator.mediaDevices.getUserMedia) {
+        try {
+          const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          tempStream.getTracks().forEach((t) => t.stop());
+        } catch {}
+      }
+      const all = await navigator.mediaDevices.enumerateDevices();
+      setAudioDevices(all.filter((d) => d.kind === 'audioinput'));
+    } catch {}
+  };
+
+  const handleToggleTestMic = async () => {
+    if (isTestingMic) {
+      stopTestMic();
+      return;
+    }
+    try {
+      const selectedId = settings.voiceTyping?.deviceId?.trim();
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: selectedId ? { deviceId: { exact: selectedId } } : true,
+      });
+      testMicStreamRef.current = stream;
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => {});
+      }
+      testMicCtxRef.current = ctx;
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.72;
+      src.connect(analyser);
+
+      const dataArr = new Uint8Array(analyser.frequencyBinCount);
+      setIsTestingMic(true);
+      const tick = () => {
+        analyser.getByteFrequencyData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+        const avg = sum / dataArr.length;
+        setTestMicLevel(Math.min(100, Math.round(Math.max(0, (avg - 4) / 55) * 100)));
+        testMicRafRef.current = requestAnimationFrame(tick);
+      };
+      testMicRafRef.current = requestAnimationFrame(tick);
+    } catch {
+      stopTestMic();
+      addToast({ type: 'error', message: 'Could not open selected microphone.' });
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && activeTab === 'general') {
+      void refreshAudioDevices(false);
+    } else {
+      stopTestMic();
+    }
+    return () => stopTestMic();
+  }, [isOpen, activeTab]);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [downloadingUpdate, setDownloadingUpdate] = useState(false);
@@ -427,6 +513,77 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </button>
                   </div>
 
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        Microphone Input
+                      </span>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="apple-btn-secondary"
+                          style={{ padding: '3px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          onClick={() => void refreshAudioDevices(true)}
+                          title="Refresh connected microphones"
+                        >
+                          <RefreshCw size={11} />
+                          <span>Refresh</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={isTestingMic ? 'apple-btn' : 'apple-btn-secondary'}
+                          style={{ padding: '3px 9px', fontSize: '11px' }}
+                          onClick={() => void handleToggleTestMic()}
+                        >
+                          {isTestingMic ? 'Stop Test' : 'Test Mic'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <select
+                      className="lock-input"
+                      style={{ width: '100%', fontSize: '12px', padding: '5px 8px' }}
+                      value={voiceTyping.deviceId || ''}
+                      onChange={(e) => {
+                        stopTestMic();
+                        updateVoiceTyping({ deviceId: e.target.value });
+                      }}
+                    >
+                      <option value="">System Default Microphone</option>
+                      {audioDevices.map((d, i) => (
+                        <option key={d.deviceId || i} value={d.deviceId}>
+                          {d.label || `Microphone ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+
+                    {isTestingMic && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
+                        <div
+                          style={{
+                            flex: 1,
+                            height: '6px',
+                            borderRadius: '99px',
+                            background: 'var(--border-color)',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${testMicLevel}%`,
+                              height: '100%',
+                              background: testMicLevel > 8 ? '#22c55e' : 'var(--text-muted)',
+                              transition: 'width 0.08s ease-out',
+                            }}
+                          />
+                        </div>
+                        <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', minWidth: '58px', textAlign: 'right' }}>
+                          {testMicLevel > 8 ? 'Voice OK' : 'Silent...'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                     <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
                       Shortcut: <code>Ctrl+Shift+M</code> · Key stays local (never synced)
@@ -744,7 +901,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
                 <div>
                   <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Vector Notes <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent)', marginLeft: '6px' }}>v2.2.0</span>
+                    Vector Notes <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent)', marginLeft: '6px' }}>v2.2.1</span>
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '3px', lineHeight: 1.45 }}>
                     A calm, local-first Apple Notes alternative crafted for Windows — fast, reliable, encrypted, and cloud-ready.
@@ -880,7 +1037,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Vector Notes
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              v2.2.0 • Reliable Local + Cloud
+              v2.2.1 • Reliable Local + Cloud
             </span>
           </div>
           <button type="button" className="apple-btn" onClick={onClose}>

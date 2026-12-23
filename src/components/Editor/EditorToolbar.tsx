@@ -51,6 +51,7 @@ interface EditorToolbarProps {
   isRecordingVoice?: boolean;
   isTranscribingVoice?: boolean;
   recordingSeconds?: number;
+  audioLevel?: number;
   onToggleVoiceTyping?: () => void;
 }
 
@@ -69,6 +70,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   isRecordingVoice,
   isTranscribingVoice,
   recordingSeconds = 0,
+  audioLevel = 0,
   onToggleVoiceTyping,
 }) => {
   const {
@@ -340,6 +342,15 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                   ) : isRecordingVoice ? (
                     <>
                       <span className="voice-pulse-dot" />
+                      <span className="voice-mini-bars" aria-hidden="true">
+                        {[0.55, 1.0, 0.7].map((w, i) => (
+                          <span
+                            key={i}
+                            className="voice-mini-bar"
+                            style={{ height: `${Math.max(3, Math.round(3 + audioLevel * 10 * w))}px` }}
+                          />
+                        ))}
+                      </span>
                       <span style={{ fontSize: '11px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                         {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, '0')}
                       </span>

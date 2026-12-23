@@ -98,10 +98,14 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [audioLevel, setAudioLevel] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRafRef = useRef<number | null>(null);
+  const cancelVoiceRef = useRef(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorWrapperRef = useRef<HTMLDivElement>(null);
@@ -395,13 +399,35 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       clearInterval(recordTimerRef.current);
       recordTimerRef.current = null;
     }
+    if (analyserRafRef.current !== null) {
+      cancelAnimationFrame(analyserRafRef.current);
+      analyserRafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
     if (recordStreamRef.current) {
       recordStreamRef.current.getTracks().forEach((t) => t.stop());
       recordStreamRef.current = null;
     }
     setIsRecordingVoice(false);
     setRecordingSeconds(0);
+    setAudioLevel(0);
   }, []);
+
+  const handleCancelVoiceTyping = useCallback(() => {
+    cancelVoiceRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        stopVoiceStream();
+      }
+    } else {
+      stopVoiceStream();
+    }
+  }, [stopVoiceStream]);
 
   useEffect(() => {
     return () => {
@@ -439,9 +465,66 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const selectedDeviceId = settings.voiceTyping?.deviceId?.trim();
+      const baseAudioConstraints: MediaTrackConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      };
+      let stream: MediaStream;
+      if (selectedDeviceId) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { ...baseAudioConstraints, deviceId: { exact: selectedDeviceId } },
+          });
+        } catch (devErr: any) {
+          if (devErr?.name === 'OverconstrainedError' || devErr?.name === 'NotFoundError') {
+            addToast({
+              type: 'warning',
+              message: 'Selected microphone not found — using default microphone.',
+            });
+            stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+          } else {
+            throw devErr;
+          }
+        }
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+      }
       recordStreamRef.current = stream;
       audioChunksRef.current = [];
+      cancelVoiceRef.current = false;
+
+      // Live microphone volume analyzer for smooth equalizer animation
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.72;
+          source.connect(analyser);
+          audioCtxRef.current = ctx;
+
+          const dataArr = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            analyser.getByteFrequencyData(dataArr);
+            let sum = 0;
+            for (let i = 0; i < dataArr.length; i++) {
+              sum += dataArr[i];
+            }
+            const avg = sum / dataArr.length;
+            const normalized = Math.min(1, Math.max(0, (avg - 6) / 62));
+            setAudioLevel(normalized);
+            analyserRafRef.current = requestAnimationFrame(tick);
+          };
+          analyserRafRef.current = requestAnimationFrame(tick);
+        }
+      } catch {}
 
       const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
@@ -462,11 +545,13 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       };
 
       recorder.onstop = async () => {
+        const wasCancelled = cancelVoiceRef.current;
+        cancelVoiceRef.current = false;
         const chunks = audioChunksRef.current;
         const mimeType = recorder.mimeType || 'audio/webm';
         stopVoiceStream();
 
-        if (!chunks.length) return;
+        if (wasCancelled || !chunks.length) return;
         const blob = new Blob(chunks, { type: mimeType });
         if (blob.size < 400) {
           addToast({ type: 'info', message: 'Recording was too short. Try speaking a bit longer.' });
@@ -491,7 +576,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           const transcript = (res.text || '').trim();
           const ed = editorInstanceRef.current;
           if (!transcript) {
-            addToast({ type: 'info', message: 'No speech detected in recording.' });
+            addToast({ type: 'info', message: 'Only silence or pauses detected — nothing inserted.' });
             return;
           }
 
@@ -511,7 +596,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         }
       };
 
-      recorder.start();
+      recorder.start(250);
       setIsRecordingVoice(true);
       setRecordingSeconds(0);
       recordTimerRef.current = setInterval(() => {
@@ -681,6 +766,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           isRecordingVoice={isRecordingVoice}
           isTranscribingVoice={isTranscribingVoice}
           recordingSeconds={recordingSeconds}
+          audioLevel={audioLevel}
           onToggleVoiceTyping={() => void handleToggleVoiceTyping()}
         />
 
@@ -978,6 +1064,55 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 
               <EditorContent editor={editor} />
             </div>
+
+            {/* Floating Live Listening / Transcribing Pill */}
+            {(isRecordingVoice || isTranscribingVoice) && (
+              <div className="voice-floating-overlay no-drag">
+                {isRecordingVoice ? (
+                  <>
+                    <div className="voice-wave-bars" aria-hidden="true">
+                      {[0.45, 0.8, 1.0, 0.72, 0.5].map((weight, idx) => {
+                        const h = Math.max(4, Math.round(4 + audioLevel * 18 * weight));
+                        return (
+                          <span
+                            key={idx}
+                            className="voice-wave-bar"
+                            style={{ height: `${h}px` }}
+                          />
+                        );
+                      })}
+                    </div>
+                    <span className="voice-floating-label">
+                      {audioLevel > 0.08 ? 'Listening...' : 'Speak now...'}
+                    </span>
+                    <span className="voice-floating-timer">
+                      {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, '0')}
+                    </span>
+                    <button
+                      type="button"
+                      className="voice-action-btn stop"
+                      onClick={() => void handleToggleVoiceTyping()}
+                      title="Stop & Type into Note (Ctrl+Shift+M)"
+                    >
+                      Stop &amp; Insert
+                    </button>
+                    <button
+                      type="button"
+                      className="voice-action-btn cancel"
+                      onClick={handleCancelVoiceTyping}
+                      title="Cancel recording"
+                    >
+                      <X size={13} />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Loader2 size={14} className="spin" color="var(--accent)" />
+                    <span className="voice-floating-label">Filtering pauses &amp; typing...</span>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Whisper-quiet Floating Corner Status Pill */}
             <div className="floating-status-pill no-drag">

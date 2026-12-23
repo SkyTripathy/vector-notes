@@ -60,6 +60,7 @@ export type SidebarSelection =
 export interface VoiceTypingSettings {
   groqApiKey?: string;
   language?: string;
+  deviceId?: string;
 }
 
 export interface AppSettings {

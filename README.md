@@ -7,11 +7,11 @@
 **A calm, local-first Apple Notes alternative for Windows — crafted for speed, zero data loss, and effortless cloud sync.**
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-B87D18?style=for-the-badge&logo=windows)](https://github.com/SkyTripathy/vector-notes/releases)
-[![Release](https://img.shields.io/badge/Release-v2.2.0-D69B36?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes/releases/tag/v2.2.0)
+[![Release](https://img.shields.io/badge/Release-v2.2.1-D69B36?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes/releases/tag/v2.2.1)
 [![Security](https://img.shields.io/badge/Encryption-AES--256--GCM-10b981?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes)
 [![License](https://img.shields.io/badge/License-MIT-475569?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v2.2.0 (`Vector-Notes-Setup.exe`)**](https://github.com/SkyTripathy/vector-notes/releases/download/v2.2.0/Vector-Notes-Setup.exe)
+[**⬇ Download v2.2.1 (`Vector-Notes-Setup.exe`)**](https://github.com/SkyTripathy/vector-notes/releases/download/v2.2.1/Vector-Notes-Setup.exe)
 
 [Features](#-highlights) · [Cloud Sync](#%EF%B8%8F-cloud-sync-options) · [Shortcuts](#%EF%B8%8F-keyboard-shortcuts) · [Installation](#-download--installation) · [Build from Source](#%EF%B8%8F-building-from-source)
 
@@ -88,7 +88,7 @@ Configure sync anytime under **Preferences → Cloud Sync**:
 ## 📥 Download & Installation
 
 ### Option 1: Windows Setup Wizard (Recommended)
-1. Download **[`Vector-Notes-Setup.exe`](https://github.com/SkyTripathy/vector-notes/releases/download/v2.2.0/Vector-Notes-Setup.exe)** from [**Releases**](https://github.com/SkyTripathy/vector-notes/releases).
+1. Download **[`Vector-Notes-Setup.exe`](https://github.com/SkyTripathy/vector-notes/releases/download/v2.2.1/Vector-Notes-Setup.exe)** from [**Releases**](https://github.com/SkyTripathy/vector-notes/releases).
 2. Double-click to launch the Setup Wizard and install to `%LOCALAPPDATA%\Programs\Vector Notes` (existing notes and backups are preserved across upgrades).
 3. Open **Vector Notes** from your Desktop or Start Menu.
 

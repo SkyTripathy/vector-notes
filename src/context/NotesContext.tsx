@@ -265,6 +265,7 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         voiceTyping: {
           groqApiKey: loadedSettings.voiceTyping?.groqApiKey || '',
           language: loadedSettings.voiceTyping?.language || 'auto',
+          deviceId: loadedSettings.voiceTyping?.deviceId || '',
         },
         lastActiveNoteId: loadedSettings.lastActiveNoteId ?? null,
         lastSidebarSelection: loadedSettings.lastSidebarSelection ?? null,
