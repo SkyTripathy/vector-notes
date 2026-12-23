@@ -21,10 +21,11 @@ import {
   ExternalLink,
   Info,
   ArrowUpCircle,
+  Mic,
 } from 'lucide-react';
 import appIcon from '../../../resources/icon.png';
 import { useNotes } from '../../context/NotesContext';
-import { BackupSnapshotInfo, CloudProvider, ThemeMode, UpdateCheckResult } from '../../types/note';
+import { BackupSnapshotInfo, CloudProvider, ColorTheme, ThemeMode, UpdateCheckResult } from '../../types/note';
 import {
   exportMarkdownFile,
   saveDatabase,
@@ -51,9 +52,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const {
     settings,
     setTheme,
+    setColorTheme,
     folders,
     noteCounts,
     updateCloudSync,
+    updateVoiceTyping,
     syncNow,
     isSyncing,
     applyDatabaseRestore,
@@ -68,7 +71,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [loadingBackups, setLoadingBackups] = useState(false);
 
   const cloud = settings.cloudSync || { provider: 'none', autoSync: true };
+  const voiceTyping = settings.voiceTyping || { groqApiKey: '', language: 'auto' };
   const [githubTokenInput, setGithubTokenInput] = useState(cloud.githubToken || '');
+  const [groqKeyInput, setGroqKeyInput] = useState(voiceTyping.groqApiKey || '');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [downloadingUpdate, setDownloadingUpdate] = useState(false);
@@ -119,8 +124,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (isOpen) {
       setActiveTab(initialTab);
       setGithubTokenInput(settings.cloudSync?.githubToken || '');
+      setGroqKeyInput(settings.voiceTyping?.groqApiKey || '');
     }
-  }, [isOpen, initialTab, settings.cloudSync?.githubToken]);
+  }, [isOpen, initialTab, settings.cloudSync?.githubToken, settings.voiceTyping?.groqApiKey]);
 
   const refreshBackups = async () => {
     setLoadingBackups(true);
@@ -327,6 +333,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div>
+                <div className="settings-label">COLOR THEME</div>
+                <div className="color-theme-grid">
+                  {(
+                    [
+                      { id: 'amber', label: 'Amber', swatch: '#b87d18' },
+                      { id: 'ocean', label: 'Ocean', swatch: '#2f6f9f' },
+                      { id: 'forest', label: 'Forest', swatch: '#3d7a5a' },
+                      { id: 'lavender', label: 'Lavender', swatch: '#6d59a8' },
+                      { id: 'rose', label: 'Rose', swatch: '#b0565c' },
+                    ] as Array<{ id: ColorTheme; label: string; swatch: string }>
+                  ).map((t) => {
+                    const active = (settings.colorTheme || 'amber') === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setColorTheme(t.id)}
+                        className={`color-theme-pill ${active ? 'active' : ''}`}
+                      >
+                        <span
+                          className="color-theme-swatch"
+                          style={{ backgroundColor: t.swatch }}
+                        />
+                        <span>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
                 <div className="settings-label">WORKSPACE OVERVIEW</div>
                 <div className="stats-grid">
                   <div className="stats-card">
@@ -340,6 +377,75 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="stats-card">
                     <div className="stats-num">{noteCounts.trash}</div>
                     <div className="stats-sub">In Trash</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="settings-label">VOICE TYPING (GROQ WHISPER)</div>
+                <div className="settings-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      <Mic size={14} color="var(--accent)" />
+                      <span>Dictate straight into any note</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="apple-btn-secondary"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', fontSize: '11.5px', flexShrink: 0 }}
+                      onClick={() => openExternalUrl('https://console.groq.com/keys')}
+                    >
+                      <span>Get Free API Key</span>
+                      <ExternalLink size={11} />
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="password"
+                      className="lock-input"
+                      style={{ flex: 1, fontSize: '12px' }}
+                      placeholder="Paste Groq API key (gsk_...)"
+                      value={groqKeyInput}
+                      onChange={(e) => setGroqKeyInput(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="apple-btn"
+                      style={{ fontSize: '12px', padding: '6px 14px', flexShrink: 0 }}
+                      onClick={() => {
+                        updateVoiceTyping({ groqApiKey: groqKeyInput.trim() });
+                        addToast({
+                          type: 'success',
+                          message: groqKeyInput.trim()
+                            ? 'Groq API key saved! Click the Mic icon or press Ctrl+Shift+M.'
+                            : 'Groq API key cleared.',
+                        });
+                      }}
+                    >
+                      Save
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                    <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      Shortcut: <code>Ctrl+Shift+M</code> · Key stays local (never synced)
+                    </span>
+                    <select
+                      className="lock-input"
+                      style={{ fontSize: '11.5px', padding: '4px 8px' }}
+                      value={voiceTyping.language || 'auto'}
+                      onChange={(e) => updateVoiceTyping({ language: e.target.value })}
+                    >
+                      <option value="auto">Auto-detect</option>
+                      <option value="en">English</option>
+                      <option value="hi">Hindi</option>
+                      <option value="es">Spanish</option>
+                      <option value="fr">French</option>
+                      <option value="de">German</option>
+                      <option value="pt">Portuguese</option>
+                      <option value="ja">Japanese</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -638,7 +744,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
                 <div>
                   <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Vector Notes <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent)', marginLeft: '6px' }}>v2.1.1</span>
+                    Vector Notes <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent)', marginLeft: '6px' }}>v2.2.0</span>
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '3px', lineHeight: 1.45 }}>
                     A calm, local-first Apple Notes alternative crafted for Windows — fast, reliable, encrypted, and cloud-ready.
@@ -774,7 +880,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Vector Notes
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              v2.1.1 • Reliable Local + Cloud
+              v2.2.0 • Reliable Local + Cloud
             </span>
           </div>
           <button type="button" className="apple-btn" onClick={onClose}>

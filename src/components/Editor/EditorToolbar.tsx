@@ -29,6 +29,8 @@ import {
   Folder as FolderIcon,
   ChevronDown,
   Zap,
+  Mic,
+  Square,
 } from 'lucide-react';
 import { useNotes } from '../../context/NotesContext';
 import { exportPdf, exportMarkdownFile } from '../../services/storage';
@@ -46,6 +48,10 @@ interface EditorToolbarProps {
   onInsertLinkCard?: () => void;
   onInsertCodeBlock?: () => void;
   onInsertDivider?: () => void;
+  isRecordingVoice?: boolean;
+  isTranscribingVoice?: boolean;
+  recordingSeconds?: number;
+  onToggleVoiceTyping?: () => void;
 }
 
 export const EditorToolbar: React.FC<EditorToolbarProps> = ({
@@ -60,6 +66,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onInsertLinkCard,
   onInsertCodeBlock,
   onInsertDivider,
+  isRecordingVoice,
+  isTranscribingVoice,
+  recordingSeconds = 0,
+  onToggleVoiceTyping,
 }) => {
   const {
     activeNote,
@@ -311,6 +321,36 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         ) : (
           activeNote && (
             <>
+              {onToggleVoiceTyping && (
+                <button
+                  type="button"
+                  className={isRecordingVoice ? 'voice-record-pill' : 'icon-btn sm'}
+                  onClick={onToggleVoiceTyping}
+                  disabled={isTranscribingVoice}
+                  title={
+                    isRecordingVoice
+                      ? 'Stop Recording & Transcribe (Ctrl+Shift+M)'
+                      : isTranscribingVoice
+                      ? 'Transcribing speech...'
+                      : 'Voice Typing (Ctrl+Shift+M)'
+                  }
+                >
+                  {isTranscribingVoice ? (
+                    <RefreshCw size={14} className="spin" color="var(--accent)" />
+                  ) : isRecordingVoice ? (
+                    <>
+                      <span className="voice-pulse-dot" />
+                      <span style={{ fontSize: '11px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                        {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, '0')}
+                      </span>
+                      <Square size={10} fill="currentColor" />
+                    </>
+                  ) : (
+                    <Mic size={14} />
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
                 className={`icon-btn sm ${isRichToolbarOpen ? 'active' : ''}`}

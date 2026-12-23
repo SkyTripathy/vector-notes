@@ -20,6 +20,12 @@ declare global {
       exportAllToFolder: (data: unknown) => Promise<boolean>;
       checkForUpdates: () => Promise<UpdateCheckResult>;
       downloadAndInstallUpdate: (downloadUrl: string) => Promise<boolean>;
+      transcribeAudio: (
+        audioBytes: ArrayBuffer,
+        mimeType: string,
+        apiKey: string,
+        language?: string
+      ) => Promise<{ text?: string; error?: string }>;
       onUpdateProgress: (cb: (percent: number) => void) => () => void;
       onFlushBeforeClose: (cb: () => Promise<void>) => () => void;
       minimizeWindow: () => void;
@@ -303,8 +309,8 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
     return window.electronAPI.checkForUpdates();
   }
   return {
-    currentVersion: '2.1.1',
-    latestVersion: '2.1.1',
+    currentVersion: '2.2.0',
+    latestVersion: '2.2.0',
     hasUpdate: false,
     error: 'Auto-update check is available in desktop app mode.',
   };
@@ -315,4 +321,16 @@ export async function installAppUpdate(downloadUrl: string): Promise<boolean> {
     return window.electronAPI.downloadAndInstallUpdate(downloadUrl);
   }
   return false;
+}
+
+export async function transcribeVoiceAudio(
+  audioBytes: ArrayBuffer,
+  mimeType: string,
+  apiKey: string,
+  language?: string
+): Promise<{ text?: string; error?: string }> {
+  if (isElectron() && window.electronAPI?.transcribeAudio) {
+    return window.electronAPI.transcribeAudio(audioBytes, mimeType, apiKey, language);
+  }
+  return { error: 'Voice typing via Groq is available in the desktop app.' };
 }

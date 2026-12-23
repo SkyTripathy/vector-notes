@@ -32,7 +32,7 @@ namespace VectorNotesInstaller
         {
             this.silentMode = isSilent;
 
-            this.Text = "Vector Notes v2.1.1 Setup";
+            this.Text = "Vector Notes v2.2.0 Setup";
             this.ClientSize = new Size(560, 380);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -107,7 +107,7 @@ namespace VectorNotesInstaller
             banner.Controls.Add(headerTitle);
 
             Label headerSub = new Label();
-            headerSub.Text = "Version 2.1.1  •  Calm Local-First Apple Notes for Windows";
+            headerSub.Text = "Version 2.2.0  •  Calm Local-First Apple Notes for Windows";
             headerSub.Font = new Font("Segoe UI", 9.5f);
             headerSub.ForeColor = Color.FromArgb(115, 112, 104);
             headerSub.Location = new Point(91, 46);
@@ -139,7 +139,7 @@ namespace VectorNotesInstaller
             welcomePanel.Controls.Add(introTitle);
 
             Label introDesc = new Label();
-            introDesc.Text = "Setup will install Vector Notes v2.1.1 cleanly on your PC with automatic local backups, instant Light & Dark modes, and optional Cloud Sync.\n\nAll existing notes in %APPDATA%\\Vector Notes (and legacy Doff Notes installs) are preserved automatically.";
+            introDesc.Text = "Setup will install Vector Notes v2.2.0 cleanly on your PC with automatic local backups, instant Light & Dark modes, and optional Cloud Sync.\n\nAll existing notes in %APPDATA%\\Vector Notes (and legacy Doff Notes installs) are preserved automatically.";
             introDesc.Font = new Font("Segoe UI", 9.5f);
             introDesc.ForeColor = Color.FromArgb(92, 90, 84);
             introDesc.Location = new Point(30, 54);
@@ -271,7 +271,7 @@ namespace VectorNotesInstaller
             finishPanel.Controls.Add(doneBadge);
 
             Label doneDesc = new Label();
-            doneDesc.Text = "Vector Notes v2.1.1 has been installed successfully on your computer.\n\nShortcuts have been added to your Start Menu and you can uninstall anytime from Windows Installed Apps settings.";
+            doneDesc.Text = "Vector Notes v2.2.0 has been installed successfully on your computer.\n\nShortcuts have been added to your Start Menu and you can uninstall anytime from Windows Installed Apps settings.";
             doneDesc.Font = new Font("Segoe UI", 9.5f);
             doneDesc.ForeColor = Color.FromArgb(92, 90, 84);
             doneDesc.Location = new Point(32, 76);
@@ -425,7 +425,7 @@ namespace VectorNotesInstaller
                             if (key != null)
                             {
                                 key.SetValue("DisplayName", "Vector Notes");
-                                key.SetValue("DisplayVersion", "2.1.1");
+                                key.SetValue("DisplayVersion", "2.2.0");
                                 key.SetValue("Publisher", "SkyTripathy / Vector Notes");
                                 key.SetValue("DisplayIcon", targetExe + ",0");
                                 key.SetValue("InstallLocation", installDir);

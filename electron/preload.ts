@@ -18,6 +18,12 @@ export interface ElectronAPI {
   exportAllToFolder: (data: unknown) => Promise<boolean>;
   checkForUpdates: () => Promise<unknown>;
   downloadAndInstallUpdate: (downloadUrl: string) => Promise<boolean>;
+  transcribeAudio: (
+    audioBytes: ArrayBuffer,
+    mimeType: string,
+    apiKey: string,
+    language?: string
+  ) => Promise<{ text?: string; error?: string }>;
   onUpdateProgress: (cb: (percent: number) => void) => () => void;
   onFlushBeforeClose: (cb: () => Promise<void>) => () => void;
   minimizeWindow: () => void;
@@ -48,6 +54,12 @@ const api: ElectronAPI = {
   checkForUpdates: () => ipcRenderer.invoke('notes:check-for-updates'),
   downloadAndInstallUpdate: (downloadUrl: string) =>
     ipcRenderer.invoke('notes:download-and-install-update', downloadUrl),
+  transcribeAudio: (
+    audioBytes: ArrayBuffer,
+    mimeType: string,
+    apiKey: string,
+    language?: string
+  ) => ipcRenderer.invoke('notes:transcribe-audio', audioBytes, mimeType, apiKey, language),
   onUpdateProgress: (cb: (percent: number) => void) => {
     const listener = (_event: unknown, percent: number) => cb(percent);
     ipcRenderer.on('update:progress', listener);

@@ -1,6 +1,6 @@
 {
   "name": "vector-notes",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "description": "Vector Notes - Modern local-first notes workspace for Windows with auto-backups & easy cloud sync",
   "main": "dist-electron/main.cjs",

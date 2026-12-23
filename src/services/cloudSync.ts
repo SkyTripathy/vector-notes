@@ -84,6 +84,7 @@ export function mergeDatabases(local: NotesDatabase, remote: NotesDatabase): Not
       lockVerifier: local.settings.lockVerifier || remote.settings?.lockVerifier || null,
       lockHint: local.settings.lockHint || remote.settings?.lockHint || '',
       cloudSync: local.settings.cloudSync,
+      voiceTyping: local.settings.voiceTyping,
     },
     deletedFolderIds: mergedDeletedFolders,
     permanentlyDeletedNoteIds: mergedPermanentDeletes,
@@ -108,12 +109,13 @@ async function syncViaCloudFolder(
   const remoteDb = await window.electronAPI.cloudFolderRead(cloudConfig.folderPath);
   const merged = remoteDb && Array.isArray(remoteDb.notes) ? mergeDatabases(localDb, remoteDb) : localDb;
 
-  // Strip local-only cloudSync credentials before writing to shared folder
+  // Strip local-only cloudSync credentials & Groq API key before writing to shared folder
   const safePayload: NotesDatabase = {
     ...merged,
     settings: {
       ...merged.settings,
       cloudSync: undefined,
+      voiceTyping: undefined,
     },
   };
 
@@ -192,12 +194,13 @@ async function syncViaGitHubGist(
 
   const merged = remoteDb && Array.isArray(remoteDb.notes) ? mergeDatabases(localDb, remoteDb) : localDb;
 
-  // Never upload token inside the Gist payload!
+  // Never upload tokens or Groq API key inside the Gist payload!
   const safePayload: NotesDatabase = {
     ...merged,
     settings: {
       ...merged.settings,
       cloudSync: undefined,
+      voiceTyping: undefined,
     },
   };
 

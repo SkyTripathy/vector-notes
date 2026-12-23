@@ -43,7 +43,7 @@ import { RichTextToolbar } from './RichTextToolbar';
 import { SlashMenu } from './SlashMenu';
 import { formatEditorHeaderDate } from '../../utils/formatters';
 import { ErrorBoundary } from '../ErrorBoundary';
-import { fetchLinkMetadata, openExternalUrl, saveMediaAttachment } from '../../services/storage';
+import { fetchLinkMetadata, openExternalUrl, saveMediaAttachment, transcribeVoiceAudio } from '../../services/storage';
 
 interface NoteEditorProps {
   onOpenLockModal: (noteId: string) => void;
@@ -70,6 +70,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     isFocusMode,
     saveStatus,
     registerFlushEditor,
+    addToast,
   } = useNotes();
 
   // Collapsed by default for a clean Apple Notes canvas — BubbleMenu + Slash Menu handle formatting!
@@ -92,6 +93,15 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const [urlPromptMode, setUrlPromptMode] = useState<'none' | 'link' | 'card'>('none');
   const [urlPromptValue, setUrlPromptValue] = useState('');
   const [isLoadingUrlCard, setIsLoadingUrlCard] = useState(false);
+
+  // Voice Typing (Groq Whisper) state
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordStreamRef = useRef<MediaStream | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorWrapperRef = useRef<HTMLDivElement>(null);
@@ -380,6 +390,156 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     return { words: text.split(/\s+/).filter(Boolean).length };
   }, [activeNote, isNoteLocked, unlockedNotes]);
 
+  const stopVoiceStream = useCallback(() => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (recordStreamRef.current) {
+      recordStreamRef.current.getTracks().forEach((t) => t.stop());
+      recordStreamRef.current = null;
+    }
+    setIsRecordingVoice(false);
+    setRecordingSeconds(0);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try { mediaRecorderRef.current.stop(); } catch {}
+      }
+      stopVoiceStream();
+    };
+  }, [stopVoiceStream]);
+
+  const handleToggleVoiceTyping = useCallback(async () => {
+    if (isTranscribingVoice) return;
+
+    if (isRecordingVoice && mediaRecorderRef.current) {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        stopVoiceStream();
+      }
+      return;
+    }
+
+    if (!activeNoteRef.current || isNoteLocked) {
+      addToast({ type: 'warning', message: 'Open an unlocked note first to use voice typing.' });
+      return;
+    }
+
+    const apiKey = settings.voiceTyping?.groqApiKey?.trim();
+    if (!apiKey) {
+      addToast({
+        type: 'warning',
+        message: 'Add your free Groq API key in Preferences → General to enable Voice Typing.',
+      });
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordStreamRef.current = stream;
+      audioChunksRef.current = [];
+
+      const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : '';
+
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const chunks = audioChunksRef.current;
+        const mimeType = recorder.mimeType || 'audio/webm';
+        stopVoiceStream();
+
+        if (!chunks.length) return;
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size < 400) {
+          addToast({ type: 'info', message: 'Recording was too short. Try speaking a bit longer.' });
+          return;
+        }
+
+        setIsTranscribingVoice(true);
+        try {
+          const arrayBuffer = await blob.arrayBuffer();
+          const res = await transcribeVoiceAudio(
+            arrayBuffer,
+            mimeType,
+            apiKey,
+            settings.voiceTyping?.language || 'auto'
+          );
+
+          if (res.error) {
+            addToast({ type: 'error', message: res.error });
+            return;
+          }
+
+          const transcript = (res.text || '').trim();
+          const ed = editorInstanceRef.current;
+          if (!transcript) {
+            addToast({ type: 'info', message: 'No speech detected in recording.' });
+            return;
+          }
+
+          if (ed && !ed.isDestroyed) {
+            const { from } = ed.state.selection;
+            const prevChar = from > 1 ? ed.state.doc.textBetween(from - 1, from, ' ') : '';
+            const needsSpace = prevChar.length > 0 && !/\s/.test(prevChar);
+            ed.chain()
+              .focus()
+              .insertContent(needsSpace ? ` ${transcript}` : transcript)
+              .run();
+          }
+        } catch (err: any) {
+          addToast({ type: 'error', message: err?.message || 'Voice transcription failed.' });
+        } finally {
+          setIsTranscribingVoice(false);
+        }
+      };
+
+      recorder.start();
+      setIsRecordingVoice(true);
+      setRecordingSeconds(0);
+      recordTimerRef.current = setInterval(() => {
+        setRecordingSeconds((s) => s + 1);
+      }, 1000);
+    } catch (err: any) {
+      stopVoiceStream();
+      addToast({
+        type: 'error',
+        message:
+          err?.name === 'NotAllowedError'
+            ? 'Microphone access denied. Allow mic permission in Windows Settings.'
+            : 'Could not access microphone.',
+      });
+    }
+  }, [isRecordingVoice, isTranscribingVoice, isNoteLocked, settings.voiceTyping, stopVoiceStream, addToast]);
+
+  useEffect(() => {
+    const onVoiceKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        void handleToggleVoiceTyping();
+      }
+    };
+    window.addEventListener('keydown', onVoiceKey);
+    return () => window.removeEventListener('keydown', onVoiceKey);
+  }, [handleToggleVoiceTyping]);
+
   const handleUnlockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeNote || !unlockPassword) return;
@@ -518,6 +678,10 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           }}
           onInsertCodeBlock={() => editor?.chain().focus().toggleCodeBlock().run()}
           onInsertDivider={() => editor?.chain().focus().setHorizontalRule().run()}
+          isRecordingVoice={isRecordingVoice}
+          isTranscribingVoice={isTranscribingVoice}
+          recordingSeconds={recordingSeconds}
+          onToggleVoiceTyping={() => void handleToggleVoiceTyping()}
         />
 
         <input

@@ -916,6 +916,68 @@ ipcMain.handle(
   }
 );
 
+ipcMain.handle(
+  'notes:transcribe-audio',
+  async (
+    _event,
+    audioBytes: ArrayBuffer | Uint8Array,
+    mimeType: string,
+    apiKey: string,
+    language?: string
+  ) => {
+    const cleanKey = (apiKey || '').trim();
+    if (!cleanKey) {
+      return { error: 'Missing Groq API key. Add it in Preferences → General.' };
+    }
+    try {
+      const safeMime = mimeType || 'audio/webm';
+      const ext = safeMime.includes('ogg')
+        ? 'ogg'
+        : safeMime.includes('mp4') || safeMime.includes('m4a')
+        ? 'm4a'
+        : safeMime.includes('wav')
+        ? 'wav'
+        : 'webm';
+      const uint8 = audioBytes instanceof Uint8Array ? audioBytes : new Uint8Array(audioBytes);
+      const buffer = Buffer.from(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+      const blob = new Blob([buffer], { type: safeMime });
+
+      const form = new FormData();
+      form.append('file', blob, `voice-note.${ext}`);
+      form.append('model', 'whisper-large-v3-turbo');
+      form.append('response_format', 'json');
+      if (language && language !== 'auto') {
+        form.append('language', language);
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cleanKey}`,
+        },
+        body: form,
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `Groq API error (${res.status})`;
+        return { error: msg };
+      }
+
+      return { text: typeof data?.text === 'string' ? data.text.trim() : '' };
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return { error: 'Transcription timed out. Check your internet connection.' };
+      }
+      return { error: err?.message || 'Failed to transcribe audio.' };
+    }
+  }
+);
+
 ipcMain.on('window:minimize', () => mainWindow?.minimize());
 ipcMain.on('window:maximize', () => {
   if (mainWindow?.isMaximized()) {

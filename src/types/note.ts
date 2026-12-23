@@ -34,6 +34,7 @@ export type NoteSortBy = 'updatedAt' | 'createdAt' | 'title';
 export type SortDirection = 'desc' | 'asc';
 export type ViewMode = 'list' | 'gallery';
 export type ThemeMode = 'light' | 'dark' | 'system';
+export type ColorTheme = 'amber' | 'ocean' | 'forest' | 'lavender' | 'rose';
 
 export type CloudProvider = 'none' | 'folder' | 'github';
 
@@ -56,14 +57,23 @@ export type SidebarSelection =
   | { type: 'tag'; tag: string }
   | { type: 'trash' };
 
+export interface VoiceTypingSettings {
+  groqApiKey?: string;
+  language?: string;
+}
+
 export interface AppSettings {
   theme: ThemeMode;
+  colorTheme?: ColorTheme;
   sortBy: NoteSortBy;
   sortDirection: SortDirection;
   viewMode: ViewMode;
   lockVerifier?: EncryptedPayload | null;
   lockHint?: string;
   cloudSync?: CloudSyncSettings;
+  voiceTyping?: VoiceTypingSettings;
+  lastActiveNoteId?: string | null;
+  lastSidebarSelection?: SidebarSelection | null;
 }
 
 export interface NotesDatabase {

@@ -7,11 +7,11 @@
 **A calm, local-first Apple Notes alternative for Windows — crafted for speed, zero data loss, and effortless cloud sync.**
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-B87D18?style=for-the-badge&logo=windows)](https://github.com/SkyTripathy/vector-notes/releases)
-[![Release](https://img.shields.io/badge/Release-v2.1.1-D69B36?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes/releases/tag/v2.1.1)
+[![Release](https://img.shields.io/badge/Release-v2.2.0-D69B36?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes/releases/tag/v2.2.0)
 [![Security](https://img.shields.io/badge/Encryption-AES--256--GCM-10b981?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes)
 [![License](https://img.shields.io/badge/License-MIT-475569?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v2.1.1 (`Vector-Notes-Setup.exe`)**](https://github.com/SkyTripathy/vector-notes/releases/download/v2.1.1/Vector-Notes-Setup.exe)
+[**⬇ Download v2.2.0 (`Vector-Notes-Setup.exe`)**](https://github.com/SkyTripathy/vector-notes/releases/download/v2.2.0/Vector-Notes-Setup.exe)
 
 [Features](#-highlights) · [Cloud Sync](#%EF%B8%8F-cloud-sync-options) · [Shortcuts](#%EF%B8%8F-keyboard-shortcuts) · [Installation](#-download--installation) · [Build from Source](#%EF%B8%8F-building-from-source)
 
@@ -38,7 +38,9 @@ Your database lives locally on your machine first (`%APPDATA%\Vector Notes`) so 
 ## 🚀 Highlights
 
 ### 🎨 Calm, Uncluttered Writing Workspace
-- **Eye-Friendly Palette**: Soft Warm Paper (Light) and Soft Graphite (Dark) tones designed to eliminate harsh contrast and halation during long sessions. Toggle anytime in 1 click or match Windows automatically.
+- **Eye-Friendly Palette & 5 Color Themes**: Soft Warm Paper (Light) and Soft Graphite (Dark) modes paired with **Amber, Ocean, Forest, Lavender, and Rose** accent themes.
+- **Voice Typing (Groq Whisper)**: Click the toolbar Mic button or press `Ctrl+Shift+M` to dictate directly into any note using your free Groq API key (stored locally, never synced).
+- **Resume Where You Left Off**: Reopening Vector Notes restores the exact note and folder/view you were working on last time.
 - **Collapsible Panes & Focus Mode**: Collapse the Folders sidebar (`Ctrl+\`), Notes List (`Ctrl+Shift+L`), or enter centered **Focus Mode** (`Ctrl+Shift+F`).
 - **List & Gallery Views**: Switch smoothly between a clean chronological note feed and visual Gallery cards.
 
@@ -77,6 +79,7 @@ Configure sync anytime under **Preferences → Cloud Sync**:
 | `Ctrl + \` | Toggle Folders Sidebar |
 | `Ctrl + Shift + L` | Toggle Notes List |
 | `Ctrl + Shift + F` | Toggle Focus Mode (`Esc` to exit) |
+| `Ctrl + Shift + M` | Start / Stop Voice Typing |
 | `Ctrl + Shift + 9` | Toggle Checklist |
 | `Ctrl + B` / `I` / `U` | Bold / Italic / Underline |
 
@@ -85,7 +88,7 @@ Configure sync anytime under **Preferences → Cloud Sync**:
 ## 📥 Download & Installation
 
 ### Option 1: Windows Setup Wizard (Recommended)
-1. Download **[`Vector-Notes-Setup.exe`](https://github.com/SkyTripathy/vector-notes/releases/download/v2.1.1/Vector-Notes-Setup.exe)** from [**Releases**](https://github.com/SkyTripathy/vector-notes/releases).
+1. Download **[`Vector-Notes-Setup.exe`](https://github.com/SkyTripathy/vector-notes/releases/download/v2.2.0/Vector-Notes-Setup.exe)** from [**Releases**](https://github.com/SkyTripathy/vector-notes/releases).
 2. Double-click to launch the Setup Wizard and install to `%LOCALAPPDATA%\Programs\Vector Notes` (existing notes and backups are preserved across upgrades).
 3. Open **Vector Notes** from your Desktop or Start Menu.
 

@@ -5,11 +5,13 @@ import {
   NotesDatabase,
   SidebarSelection,
   ThemeMode,
+  ColorTheme,
   NoteSortBy,
   SortDirection,
   ViewMode,
   AppSettings,
   CloudSyncSettings,
+  VoiceTypingSettings,
   ToastMessage,
 } from '../types/note';
 import { loadDatabase, saveDatabase, createManualSnapshot, checkForAppUpdates } from '../services/storage';
@@ -82,9 +84,11 @@ interface NotesContextType {
 
   // Settings, Backups & Cloud Sync
   setTheme: (theme: ThemeMode) => void;
+  setColorTheme: (colorTheme: ColorTheme) => void;
   setSortBy: (sortBy: NoteSortBy, sortDirection?: SortDirection) => void;
   setViewMode: (mode: ViewMode) => void;
   updateCloudSync: (patch: Partial<CloudSyncSettings>) => void;
+  updateVoiceTyping: (patch: Partial<VoiceTypingSettings>) => void;
   syncNow: (silent?: boolean) => Promise<boolean>;
   applyDatabaseRestore: (db: NotesDatabase) => void;
   takeManualSnapshot: () => Promise<boolean>;
@@ -242,6 +246,7 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const loadedSettings = db.settings || ({} as Partial<AppSettings>);
       const normalizedSettings: AppSettings = {
         theme: loadedSettings.theme || 'system',
+        colorTheme: loadedSettings.colorTheme || 'amber',
         sortBy: loadedSettings.sortBy || 'updatedAt',
         sortDirection: loadedSettings.sortDirection || 'desc',
         viewMode: loadedSettings.viewMode || 'list',
@@ -257,6 +262,12 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           lastSyncStatus: loadedSettings.cloudSync?.lastSyncStatus || 'idle',
           lastSyncError: loadedSettings.cloudSync?.lastSyncError ?? null,
         },
+        voiceTyping: {
+          groqApiKey: loadedSettings.voiceTyping?.groqApiKey || '',
+          language: loadedSettings.voiceTyping?.language || 'auto',
+        },
+        lastActiveNoteId: loadedSettings.lastActiveNoteId ?? null,
+        lastSidebarSelection: loadedSettings.lastSidebarSelection ?? null,
       };
 
       const initialSnapshot: NotesDatabase = {
@@ -277,8 +288,34 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setPermanentlyDeletedNoteIds(initialSnapshot.permanentlyDeletedNoteIds || {});
       setSettings(normalizedSettings);
 
-      if (db.notes && db.notes.length > 0) {
-        const firstActive = db.notes.find((n) => !n.isDeleted);
+      // Restore the last active folder/view if it still exists
+      let restoredSelection: SidebarSelection = { type: 'all' };
+      const savedSel = normalizedSettings.lastSidebarSelection;
+      if (savedSel && typeof savedSel === 'object' && 'type' in savedSel) {
+        if (savedSel.type === 'folder') {
+          if (validFolderIds.has(savedSel.folderId)) {
+            restoredSelection = savedSel;
+          }
+        } else {
+          restoredSelection = savedSel;
+        }
+      }
+      setSidebarSelection(restoredSelection);
+
+      // Restore the exact note the user was working on last time
+      const savedNoteId = normalizedSettings.lastActiveNoteId;
+      const savedNote = savedNoteId
+        ? sanitizedNotes.find(
+            (n) => n.id === savedNoteId && (restoredSelection.type === 'trash' ? n.isDeleted : !n.isDeleted)
+          )
+        : undefined;
+
+      if (savedNote) {
+        setActiveNoteIdState(savedNote.id);
+      } else if (sanitizedNotes.length > 0) {
+        const firstActive = sanitizedNotes.find((n) =>
+          restoredSelection.type === 'trash' ? n.isDeleted : !n.isDeleted
+        );
         if (firstActive) {
           setActiveNoteIdState(firstActive.id);
         }
@@ -308,12 +345,13 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else {
         root.classList.remove('dark');
       }
+      root.setAttribute('data-color-theme', settings.colorTheme || 'amber');
     }
 
     applyTheme();
     media.addEventListener('change', applyTheme);
     return () => media.removeEventListener('change', applyTheme);
-  }, [settings.theme]);
+  }, [settings.theme, settings.colorTheme]);
 
   const getCurrentDatabase = useCallback((): NotesDatabase => {
     if (dbSnapshotRef.current) {
@@ -533,6 +571,29 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setActiveNoteIdState(filteredNotes[0]?.id || null);
     }
   }, [dbLoaded, filteredNotes, activeNoteId]);
+
+  // Remember the last active note & folder/view so reopening picks up right where you left off
+  useEffect(() => {
+    if (!dbLoaded || !dbSnapshotRef.current) return;
+    const prevSettings = dbSnapshotRef.current.settings;
+    const sameNote = (prevSettings.lastActiveNoteId ?? null) === (activeNoteId ?? null);
+    const sameSel =
+      JSON.stringify(prevSettings.lastSidebarSelection ?? null) ===
+      JSON.stringify(sidebarSelection);
+    if (sameNote && sameSel) return;
+
+    commitDbUpdate(
+      (prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          lastActiveNoteId: activeNoteId ?? null,
+          lastSidebarSelection: sidebarSelection,
+        },
+      }),
+      false
+    );
+  }, [dbLoaded, activeNoteId, sidebarSelection, commitDbUpdate]);
 
   // Actions
   const createNote = useCallback(
@@ -1085,6 +1146,15 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [commitDbUpdate]
   );
 
+  const setColorTheme = useCallback(
+    (colorTheme: ColorTheme) => {
+      if (!commitDbUpdate((prev) => ({ ...prev, settings: { ...prev.settings, colorTheme } }), false)) {
+        setSettings((prev) => ({ ...prev, colorTheme }));
+      }
+    },
+    [commitDbUpdate]
+  );
+
   const setSortBy = useCallback(
     (sortBy: NoteSortBy, sortDirection?: SortDirection) => {
       const nextDir = sortDirection ?? (sortBy === 'title' ? 'asc' : 'desc');
@@ -1117,6 +1187,23 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           provider: 'none',
           autoSync: true,
           ...(s.cloudSync || {}),
+          ...patch,
+        },
+      });
+      if (!commitDbUpdate((prev) => ({ ...prev, settings: patchSettings(prev.settings) }), false)) {
+        setSettings(patchSettings);
+      }
+    },
+    [commitDbUpdate]
+  );
+
+  const updateVoiceTyping = useCallback(
+    (patch: Partial<VoiceTypingSettings>) => {
+      const patchSettings = (s: AppSettings): AppSettings => ({
+        ...s,
+        voiceTyping: {
+          language: 'auto',
+          ...(s.voiceTyping || {}),
           ...patch,
         },
       });
@@ -1299,9 +1386,11 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deleteFolder,
         toggleFolderExpanded,
         setTheme,
+        setColorTheme,
         setSortBy,
         setViewMode,
         updateCloudSync,
+        updateVoiceTyping,
         syncNow,
         applyDatabaseRestore,
         takeManualSnapshot,
