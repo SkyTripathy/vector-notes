@@ -1,4 +1,5 @@
 import { BackupSnapshotInfo, LinkMetadata, NotesDatabase, UpdateCheckResult } from '../types/note';
+import { cleanVoiceTranscript } from '../utils/transcript';
 
 declare global {
   interface Window {
@@ -126,6 +127,28 @@ export async function loadDatabase(): Promise<NotesDatabase & { _recoveredFrom?:
     }
   }
 
+  // Android / Web fallback: try IndexedDB first (large quota), then localStorage
+  const idbData = await idbLoadDatabase();
+  if (idbData && typeof idbData === 'object' && Array.isArray(idbData.notes) && Array.isArray(idbData.folders)) {
+    return {
+      ...DEFAULT_DB,
+      ...idbData,
+      settings: {
+        ...DEFAULT_DB.settings,
+        ...(idbData.settings || {}),
+        cloudSync: {
+          provider: idbData.settings?.cloudSync?.provider || 'none',
+          autoSync: idbData.settings?.cloudSync?.autoSync ?? true,
+          lastSyncedAt: idbData.settings?.cloudSync?.lastSyncedAt ?? null,
+          lastSyncStatus: idbData.settings?.cloudSync?.lastSyncStatus || 'idle',
+          ...(idbData.settings?.cloudSync || {}),
+        },
+      },
+      deletedFolderIds: idbData.deletedFolderIds || {},
+      permanentlyDeletedNoteIds: idbData.permanentlyDeletedNoteIds || {},
+    };
+  }
+
   try {
     const raw =
       localStorage.getItem(STORAGE_KEY) ||
@@ -158,6 +181,63 @@ export async function loadDatabase(): Promise<NotesDatabase & { _recoveredFrom?:
   return DEFAULT_DB;
 }
 
+const IDB_NAME = 'vector_notes_db';
+const IDB_STORE = 'kv';
+const IDB_KEY = 'primary_db';
+
+function openNotesIdb(): Promise<IDBDatabase | null> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbLoadDatabase(): Promise<NotesDatabase | null> {
+  const db = await openNotesIdb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const getReq = store.get(IDB_KEY);
+      getReq.onsuccess = () => resolve((getReq.result as NotesDatabase) || null);
+      getReq.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbSaveDatabase(data: NotesDatabase): Promise<boolean> {
+  const db = await openNotesIdb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(data, IDB_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 export async function saveDatabase(db: NotesDatabase): Promise<boolean> {
   if (isElectron() && window.electronAPI) {
     try {
@@ -167,10 +247,12 @@ export async function saveDatabase(db: NotesDatabase): Promise<boolean> {
     }
   }
 
+  const savedIdb = await idbSaveDatabase(db);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     return true;
   } catch (err) {
+    if (savedIdb) return true;
     console.error('Failed to save to localStorage:', err);
     return false;
   }
@@ -197,11 +279,42 @@ export async function restoreBackup(filename: string): Promise<NotesDatabase | n
   return null;
 }
 
+function compressDataUrlForMobile(dataUrl: string, maxDim = 1280, quality = 0.8): Promise<string> {
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/webp', quality);
+        resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    } catch {
+      resolve(dataUrl);
+    }
+  });
+}
+
 export async function saveMediaAttachment(dataUrl: string): Promise<string> {
   if (isElectron() && window.electronAPI?.saveMedia) {
     return window.electronAPI.saveMedia(dataUrl);
   }
-  return dataUrl;
+  return compressDataUrlForMobile(dataUrl);
 }
 
 export async function openExternalUrl(url: string): Promise<void> {
@@ -309,8 +422,8 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
     return window.electronAPI.checkForUpdates();
   }
   return {
-    currentVersion: '2.2.1',
-    latestVersion: '2.2.1',
+    currentVersion: '2.3.0',
+    latestVersion: '2.3.0',
     hasUpdate: false,
     error: 'Auto-update check is available in desktop app mode.',
   };
@@ -332,5 +445,59 @@ export async function transcribeVoiceAudio(
   if (isElectron() && window.electronAPI?.transcribeAudio) {
     return window.electronAPI.transcribeAudio(audioBytes, mimeType, apiKey, language);
   }
-  return { error: 'Voice typing via Groq is available in the desktop app.' };
+
+  // Direct HTTPS fallback for Android / Capacitor WebView
+  const cleanKey = (apiKey || '').trim();
+  if (!cleanKey) {
+    return { error: 'Missing Groq API key. Add it in Preferences → General.' };
+  }
+  try {
+    const safeMime = mimeType || 'audio/webm';
+    const ext = safeMime.includes('ogg')
+      ? 'ogg'
+      : safeMime.includes('mp4') || safeMime.includes('m4a')
+      ? 'm4a'
+      : safeMime.includes('wav')
+      ? 'wav'
+      : 'webm';
+    const blob = new Blob([audioBytes], { type: safeMime });
+    const form = new FormData();
+    form.append('file', blob, `voice-note.${ext}`);
+    form.append('model', 'whisper-large-v3-turbo');
+    form.append('response_format', 'verbose_json');
+    form.append('temperature', '0');
+    form.append('prompt', 'Clean dictated note with natural punctuation and capitalization.');
+    if (language && language !== 'auto') {
+      form.append('language', language);
+    }
+
+    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cleanKey}` },
+      body: form,
+    });
+    const data: any = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: data?.error?.message || `Groq API error (${res.status})` };
+    }
+
+    let combinedText = '';
+    if (Array.isArray(data?.segments) && data.segments.length > 0) {
+      combinedText = data.segments
+        .filter((seg: any) => {
+          const noSpeech = typeof seg?.no_speech_prob === 'number' ? seg.no_speech_prob : 0;
+          const avgLogProb = typeof seg?.avg_logprob === 'number' ? seg.avg_logprob : 0;
+          return noSpeech <= 0.65 && avgLogProb >= -1.1;
+        })
+        .map((seg: any) => (typeof seg?.text === 'string' ? seg.text.trim() : ''))
+        .filter(Boolean)
+        .join(' ');
+    } else {
+      combinedText = typeof data?.text === 'string' ? data.text.trim() : '';
+    }
+
+    return { text: cleanVoiceTranscript(combinedText) };
+  } catch (err: any) {
+    return { error: err?.message || 'Failed to transcribe audio.' };
+  }
 }

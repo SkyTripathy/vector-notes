@@ -75,8 +75,8 @@ using System.Reflection;
 [assembly: AssemblyDescription(""Vector Notes"")]
 [assembly: AssemblyCompany(""Vector Notes"")]
 [assembly: AssemblyCopyright(""Copyright (C) 2026 Vector Notes"")]
-[assembly: AssemblyFileVersion(""2.2.1.0"")]
-[assembly: AssemblyInformationalVersion(""2.2.1"")]
+[assembly: AssemblyFileVersion(""2.3.0.0"")]
+[assembly: AssemblyInformationalVersion(""2.3.0"")]
 class P { static void Main() {} }
 ";
             File.WriteAllText(dummyCs, csharpCode);

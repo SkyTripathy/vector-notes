@@ -7,7 +7,8 @@ import { LockNoteModal } from './components/Modals/LockNoteModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
 import { CommandPalette } from './components/Modals/CommandPalette';
 import { ConfirmModal } from './components/Modals/ConfirmModal';
-import { Minus, Square, X, CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import { Minus, Square, X, CheckCircle2, AlertCircle, Info, ChevronLeft, Folder as FolderIcon } from 'lucide-react';
+import { App as CapApp } from '@capacitor/app';
 import { isElectron } from './services/storage';
 
 type ConfirmState =
@@ -41,6 +42,47 @@ const MainLayout: React.FC = () => {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [lockModalNoteId, setLockModalNoteId] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 768
+  );
+  const [mobileView, setMobileView] = useState<'folders' | 'list' | 'editor'>('list');
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Android hardware back button support via Capacitor
+  useEffect(() => {
+    if (isElectron()) return;
+    let handlePromise: Promise<{ remove: () => Promise<void> }> | null = null;
+    try {
+      handlePromise = CapApp.addListener('backButton', () => {
+        if (isSettingsOpen) {
+          setIsSettingsOpen(false);
+        } else if (isCommandPaletteOpen) {
+          setIsCommandPaletteOpen(false);
+        } else if (lockModalNoteId) {
+          setLockModalNoteId(null);
+        } else if (confirmState) {
+          setConfirmState(null);
+        } else if (mobileView === 'editor') {
+          flushPendingEdits();
+          setMobileView('list');
+        } else if (mobileView === 'list') {
+          setMobileView('folders');
+        } else {
+          CapApp.exitApp().catch(() => {});
+        }
+      });
+    } catch {}
+    return () => {
+      if (handlePromise) {
+        handlePromise.then((h) => h.remove()).catch(() => {});
+      }
+    };
+  }, [isSettingsOpen, isCommandPaletteOpen, lockModalNoteId, confirmState, mobileView, flushPendingEdits]);
 
   const openSettings = (tab: 'general' | 'cloud' | 'backups' | 'export' | 'about' = 'general') => {
     setSettingsTab(tab);
@@ -117,33 +159,96 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className={`app-container ${isFocusMode ? 'focus-mode' : ''}`}>
-      {isSidebarOpen && !isFocusMode && (
-        <Sidebar
-          onOpenSettings={openSettings}
-          onConfirmDeleteFolder={(folderId, folderName) =>
-            setConfirmState({ type: 'delete-folder', folderId, folderName })
-          }
-        />
+    <div
+      className={`app-container ${isFocusMode ? 'focus-mode' : ''} ${
+        isMobile ? `mobile-layout mobile-view-${mobileView}` : ''
+      }`}
+    >
+      {isMobile && mobileView !== 'folders' && (
+        <div className="mobile-top-nav">
+          <button
+            type="button"
+            className="mobile-back-btn"
+            onClick={() => {
+              if (mobileView === 'editor') {
+                flushPendingEdits();
+                setMobileView('list');
+              } else {
+                setMobileView('folders');
+              }
+            }}
+          >
+            <ChevronLeft size={18} />
+            <span>{mobileView === 'editor' ? 'Notes' : 'Folders'}</span>
+          </button>
+          {mobileView === 'list' && (
+            <button
+              type="button"
+              className="mobile-back-btn"
+              onClick={() => setMobileView('folders')}
+              title="All Folders"
+            >
+              <FolderIcon size={15} />
+            </button>
+          )}
+        </div>
       )}
 
-      {isNotesListOpen && !isFocusMode && (
-        <NotesList
+      {(isMobile || (isSidebarOpen && !isFocusMode)) && (
+        <div
+          className={`mobile-pane-wrap pane-folders ${isMobile && mobileView === 'folders' ? 'active' : ''}`}
+          onClickCapture={(e) => {
+            if (!isMobile) return;
+            const target = e.target as HTMLElement | null;
+            if (target?.closest('.sidebar-item, .sidebar-tag-chip')) {
+              setTimeout(() => setMobileView('list'), 0);
+            }
+          }}
+        >
+          <Sidebar
+            onOpenSettings={openSettings}
+            onConfirmDeleteFolder={(folderId, folderName) =>
+              setConfirmState({ type: 'delete-folder', folderId, folderName })
+            }
+          />
+        </div>
+      )}
+
+      {(isMobile || (isNotesListOpen && !isFocusMode)) && (
+        <div
+          className={`mobile-pane-wrap pane-list ${isMobile && mobileView === 'list' ? 'active' : ''}`}
+          onClickCapture={(e) => {
+            if (!isMobile) return;
+            const target = e.target as HTMLElement | null;
+            if (
+              target?.closest('.note-card, .gallery-card') &&
+              !target?.closest('.note-hover-actions, .dropdown-popover, .tag-pill')
+            ) {
+              setTimeout(() => setMobileView('editor'), 0);
+            } else if (target?.closest('button[title="New Note (Ctrl+N)"]')) {
+              setTimeout(() => setMobileView('editor'), 0);
+            }
+          }}
+        >
+          <NotesList
+            onOpenLockModal={(id) => setLockModalNoteId(id)}
+            onConfirmPermanentDelete={(noteId) =>
+              setConfirmState({ type: 'delete-note', noteId })
+            }
+            onConfirmEmptyTrash={() => setConfirmState({ type: 'empty-trash' })}
+          />
+        </div>
+      )}
+
+      <div className={`mobile-pane-wrap pane-editor ${isMobile && mobileView === 'editor' ? 'active' : ''}`}>
+        <NoteEditor
           onOpenLockModal={(id) => setLockModalNoteId(id)}
+          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           onConfirmPermanentDelete={(noteId) =>
             setConfirmState({ type: 'delete-note', noteId })
           }
-          onConfirmEmptyTrash={() => setConfirmState({ type: 'empty-trash' })}
         />
-      )}
-
-      <NoteEditor
-        onOpenLockModal={(id) => setLockModalNoteId(id)}
-        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-        onConfirmPermanentDelete={(noteId) =>
-          setConfirmState({ type: 'delete-note', noteId })
-        }
-      />
+      </div>
 
       {isElectron() && (
         <div className="win-controls no-drag">

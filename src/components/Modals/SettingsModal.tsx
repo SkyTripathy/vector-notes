@@ -35,6 +35,7 @@ import {
   openExternalUrl,
   checkForAppUpdates,
   installAppUpdate,
+  isElectron,
 } from '../../services/storage';
 import { pickCloudSyncFolder } from '../../services/cloudSync';
 
@@ -623,7 +624,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <>
               <div className="settings-label">CHOOSE AN EASY CLOUD SYNC METHOD</div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: isElectron() ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: '8px' }}>
                 <button
                   type="button"
                   onClick={() => setProvider('none')}
@@ -632,14 +633,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <HardDrive size={17} />
                   <span>Local Only</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setProvider('folder')}
-                  className={`theme-choice-card ${cloud.provider === 'folder' ? 'active' : ''}`}
-                >
-                  <FolderSync size={17} />
-                  <span>Cloud Folder</span>
-                </button>
+                {isElectron() && (
+                  <button
+                    type="button"
+                    onClick={() => setProvider('folder')}
+                    className={`theme-choice-card ${cloud.provider === 'folder' ? 'active' : ''}`}
+                  >
+                    <FolderSync size={17} />
+                    <span>Cloud Folder</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setProvider('github')}
@@ -901,7 +904,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
                 <div>
                   <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Vector Notes <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent)', marginLeft: '6px' }}>v2.2.1</span>
+                    Vector Notes <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent)', marginLeft: '6px' }}>v2.3.0</span>
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '3px', lineHeight: 1.45 }}>
                     A calm, local-first Apple Notes alternative crafted for Windows — fast, reliable, encrypted, and cloud-ready.
@@ -1037,7 +1040,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Vector Notes
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              v2.2.1 • Reliable Local + Cloud
+              v2.3.0 • Reliable Local + Cloud
             </span>
           </div>
           <button type="button" className="apple-btn" onClick={onClose}>

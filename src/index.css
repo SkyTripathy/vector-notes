@@ -318,6 +318,110 @@ code {
   color: var(--text-primary);
 }
 
+/* Desktop passthrough wrapper so mobile single-pane switching never unmounts TipTap */
+.mobile-pane-wrap {
+  display: contents;
+}
+
+.mobile-top-nav {
+  display: none;
+}
+
+/* Mobile & Android Responsive Layout (single-pane Folders <-> Notes <-> Editor) */
+@media (max-width: 768px) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .app-container.mobile-layout {
+    flex-direction: column;
+    height: 100dvh;
+    width: 100vw;
+  }
+
+  .mobile-top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 10px;
+    background-color: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  .mobile-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    padding: 6px 8px;
+    border-radius: 8px;
+  }
+
+  .mobile-pane-wrap {
+    display: none;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .mobile-pane-wrap.active {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mobile-layout .sidebar,
+  .mobile-layout .notes-pane,
+  .mobile-layout .editor-pane {
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    border-right: none;
+    flex: 1;
+    height: 100%;
+  }
+
+  .mobile-layout .editor-scroll-area {
+    padding: 18px 16px 110px 16px;
+  }
+
+  .mobile-layout .floating-status-pill {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    right: 12px;
+  }
+
+  .mobile-layout .voice-floating-overlay {
+    bottom: calc(48px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px);
+  }
+
+  .mobile-layout .modal-box {
+    width: calc(100vw - 20px) !important;
+    max-width: 560px !important;
+    max-height: 92dvh !important;
+  }
+
+  .mobile-layout .settings-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .mobile-layout .color-theme-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .mobile-layout .icon-btn[title='Collapse Sidebar (Ctrl+\\)'],
+  .mobile-layout .icon-btn[title*='Focus Mode'],
+  .mobile-layout .icon-btn[title*='Show Notes List'] {
+    display: none;
+  }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
