@@ -4,14 +4,14 @@
 
 # Vector Notes
 
-**A calm, local-first Apple Notes alternative for Windows — crafted for speed, zero data loss, and effortless cloud sync.**
+**A calm, local-first Apple Notes alternative for Windows & Android — crafted for speed, zero data loss, and effortless cloud sync.**
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-B87D18?style=for-the-badge&logo=windows)](https://github.com/SkyTripathy/vector-notes/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20%7C%20Android-B87D18?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes/releases)
 [![Release](https://img.shields.io/badge/Release-v2.3.0-D69B36?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes/releases/tag/v2.3.0)
 [![Security](https://img.shields.io/badge/Encryption-AES--256--GCM-10b981?style=for-the-badge)](https://github.com/SkyTripathy/vector-notes)
 [![License](https://img.shields.io/badge/License-MIT-475569?style=for-the-badge)](LICENSE)
 
-[**⬇ Download v2.3.0 (`Vector-Notes-Setup.exe`)**](https://github.com/SkyTripathy/vector-notes/releases/download/v2.3.0/Vector-Notes-Setup.exe)
+[**⬇ Windows (`Vector-Notes-Setup.exe`)**](https://github.com/SkyTripathy/vector-notes/releases/download/v2.3.0/Vector-Notes-Setup.exe) · [**⬇ Android (`Vector-Notes.apk`)**](https://github.com/SkyTripathy/vector-notes/releases/download/v2.3.0/Vector-Notes.apk)
 
 [Features](#-highlights) · [Cloud Sync](#%EF%B8%8F-cloud-sync-options) · [Shortcuts](#%EF%B8%8F-keyboard-shortcuts) · [Installation](#-download--installation) · [Build from Source](#%EF%B8%8F-building-from-source)
 
@@ -21,7 +21,7 @@
 
 ## ✨ About Vector Notes
 
-**Vector Notes** brings the clarity and immediacy of macOS Apple Notes to Windows — combining a serene, distraction-free writing canvas with structured folders, rich media blocks, encrypted private notes, automatic recovery snapshots, and optional cloud sync.
+**Vector Notes** brings the clarity and immediacy of macOS Apple Notes to **Windows and Android** — combining a serene, distraction-free writing canvas with structured folders, rich media blocks, voice typing, encrypted private notes, automatic recovery snapshots, and two-way cloud sync.
 
 Your database lives locally on your machine first (`%APPDATA%\Vector Notes`) so the app launches instantaneously and works **100% offline** with zero accounts, telemetry, or lock-in.
 
@@ -30,7 +30,7 @@ Your database lives locally on your machine first (`%APPDATA%\Vector Notes`) so 
 | **Calm Editorial Design** | Warm Paper Light (`#FAF9F6`) & Soft Graphite Dark (`#1C1C1E`) themes with bundled **Inter** + **JetBrains Mono** typography. |
 | **Zero-Data-Loss Storage** | Synchronous close-flush + queued atomic writes, `.bak` failover, and 30 automatic local recovery snapshots. |
 | **Effortless Organization** | Drag-and-drop notes straight onto folders or **Quick Notes**, nested subfolders, and a compact `#tag` pill cloud. |
-| **Your Choice of Cloud** | Sync effortlessly via **OneDrive / Google Drive / Dropbox** folder or a private **Secret GitHub Gist** — or stay offline. |
+| **Cross-Platform Sync** | Sync **Windows ↔ Android** via private **Secret GitHub Gist**, or use **OneDrive / Google Drive / Dropbox** on desktop. |
 | **True Privacy & Ownership** | Client-side **AES-256-GCM** password locking + 1-click Markdown folder export compatible with Apple Notes on Mac. |
 
 ---
@@ -95,11 +95,18 @@ Configure sync anytime under **Preferences → Cloud Sync**:
 ### Option 2: Portable Edition
 Run `release\Vector-Notes-win-x64\Vector Notes.exe` directly — no installation required.
 
+### Option 3: Android App (`Vector-Notes.apk`)
+1. Download **[`Vector-Notes.apk`](https://github.com/SkyTripathy/vector-notes/releases/download/v2.3.0/Vector-Notes.apk)** from [**Releases**](https://github.com/SkyTripathy/vector-notes/releases) onto your Android phone.
+2. Open the APK to install *(allow "Install unknown apps" if Android prompts)*.
+3. To sync with Windows: open **Preferences → Cloud Sync → GitHub Cloud**, paste the same `gist`-scoped GitHub token you use on desktop, and tap **Save**.
+4. *(Optional)* Paste your free **Groq API key** in **Preferences → General → Voice Typing** to dictate notes on your phone too.
+
 ---
 
 ## 🛠️ Tech Stack
 
 - **Desktop Runtime**: [Electron](https://www.electronjs.org/) v34
+- **Android Runtime**: [Capacitor](https://capacitorjs.com/) (built automatically via GitHub Actions)
 - **UI & State**: [React 18](https://react.dev/) · [TypeScript 5](https://www.typescriptlang.org/) · [Inter](https://rsms.me/inter/) & [JetBrains Mono](https://www.jetbrains.com/lp/mono/)
 - **Rich Text Engine**: [TipTap / ProseMirror](https://tiptap.dev/)
 - **Build & Packaging**: [Vite 6](https://vitejs.dev/) · esbuild · Native .NET Setup Wizard (`Vector-Notes-Setup.exe`)
