@@ -339,20 +339,13 @@ namespace VectorNotesInstaller
                 try
                 {
                     UpdateProgress("Closing any active instances of Vector Notes...", 15);
-                    try
+                    if (this.silentMode)
                     {
-                        foreach (Process proc in Process.GetProcessesByName("Vector Notes"))
-                        {
-                            proc.Kill();
-                            proc.WaitForExit(1500);
-                        }
-                        foreach (Process proc in Process.GetProcessesByName("Doff Notes"))
-                        {
-                            proc.Kill();
-                            proc.WaitForExit(1500);
-                        }
+                        Thread.Sleep(700);
                     }
-                    catch {}
+                    ForceStopProcessTree("Vector Notes");
+                    ForceStopProcessTree("Doff Notes");
+                    Thread.Sleep(600);
 
                     UpdateProgress("Extracting application files...", 45);
                     Assembly asm = Assembly.GetExecutingAssembly();
@@ -489,6 +482,40 @@ namespace VectorNotesInstaller
             }
         }
 
+        private void ForceStopProcessTree(string processName)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = "taskkill.exe";
+                psi.Arguments = "/F /T /IM \"" + processName + ".exe\"";
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                Process tk = Process.Start(psi);
+                if (tk != null) tk.WaitForExit(4000);
+            }
+            catch {}
+
+            try
+            {
+                foreach (Process proc in Process.GetProcessesByName(processName))
+                {
+                    try { proc.Kill(); proc.WaitForExit(2000); } catch {}
+                }
+            }
+            catch {}
+
+            int waited = 0;
+            while (waited < 6000)
+            {
+                Process[] remaining = Process.GetProcessesByName(processName);
+                if (remaining == null || remaining.Length == 0) break;
+                Thread.Sleep(250);
+                waited += 250;
+            }
+        }
+
         private void ExtractEmbeddedZip(Stream zipStream, string destination)
         {
             Directory.CreateDirectory(destination);
@@ -508,7 +535,21 @@ namespace VectorNotesInstaller
                         {
                             Directory.CreateDirectory(dir);
                         }
-                        entry.ExtractToFile(targetPath, true);
+                        int attempt = 0;
+                        while (true)
+                        {
+                            try
+                            {
+                                entry.ExtractToFile(targetPath, true);
+                                break;
+                            }
+                            catch (IOException)
+                            {
+                                attempt++;
+                                if (attempt >= 6) throw;
+                                Thread.Sleep(400);
+                            }
+                        }
                     }
                 }
             }
