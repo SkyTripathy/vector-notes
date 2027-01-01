@@ -129,6 +129,7 @@ async function syncViaCloudFolder(
 
 async function findExistingVectorGist(token: string): Promise<string | null> {
   const res = await fetch('https://api.github.com/gists?per_page=30', {
+    cache: 'no-store',
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
@@ -167,7 +168,10 @@ async function syncViaGitHubGist(
   }
 
   if (gistId) {
-    const getRes = await fetch(`https://api.github.com/gists/${gistId}`, { headers });
+    const getRes = await fetch(`https://api.github.com/gists/${gistId}`, {
+      headers,
+      cache: 'no-store',
+    });
     if (getRes.ok) {
       const gistData = (await getRes.json()) as {
         files: Record<string, { content?: string; raw_url?: string; truncated?: boolean }>;
@@ -176,7 +180,7 @@ async function syncViaGitHubGist(
       if (fileEntry) {
         let rawContent = fileEntry.content || '';
         if (fileEntry.truncated && fileEntry.raw_url) {
-          const rawRes = await fetch(fileEntry.raw_url);
+          const rawRes = await fetch(fileEntry.raw_url, { cache: 'no-store' });
           if (rawRes.ok) rawContent = await rawRes.text();
         }
         if (rawContent) {

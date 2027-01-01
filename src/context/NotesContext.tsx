@@ -1314,7 +1314,7 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const syncNowRef = useRef(syncNow);
   syncNowRef.current = syncNow;
 
-  // Automatic background cloud sync (startup + interval when dirty — always uses latest syncNowRef!)
+  // Automatic two-way cloud sync: startup pull, fast periodic poll, & foreground resume
   useEffect(() => {
     if (!dbLoaded) return;
     const cs = settings.cloudSync;
@@ -1322,17 +1322,25 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const startupTimer = setTimeout(() => {
       syncNowRef.current(true);
-    }, 3500);
+    }, 1500);
 
+    // Poll every 20s so PC <-> Android stay in sync automatically
     const interval = setInterval(() => {
-      if (hasDirtyCloudChangesRef.current) {
+      syncNowRef.current(true);
+    }, 20000);
+
+    // Also sync immediately when returning to the app on Android or Windows
+    const handleResumeSync = () => {
+      if (document.visibilityState === 'visible') {
         syncNowRef.current(true);
       }
-    }, 45000);
+    };
+    document.addEventListener('visibilitychange', handleResumeSync);
 
     return () => {
       clearTimeout(startupTimer);
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleResumeSync);
     };
   }, [dbLoaded, settings.cloudSync?.provider, settings.cloudSync?.autoSync]);
 

@@ -422,8 +422,8 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
     return window.electronAPI.checkForUpdates();
   }
   return {
-    currentVersion: '2.3.0',
-    latestVersion: '2.3.0',
+    currentVersion: '2.3.1',
+    latestVersion: '2.3.1',
     hasUpdate: false,
     error: 'Auto-update check is available in desktop app mode.',
   };

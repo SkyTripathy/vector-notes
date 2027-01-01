@@ -7,7 +7,7 @@ import { LockNoteModal } from './components/Modals/LockNoteModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
 import { CommandPalette } from './components/Modals/CommandPalette';
 import { ConfirmModal } from './components/Modals/ConfirmModal';
-import { Minus, Square, X, CheckCircle2, AlertCircle, Info, ChevronLeft, Folder as FolderIcon } from 'lucide-react';
+import { Minus, Square, X, CheckCircle2, AlertCircle, Info, ChevronLeft, Settings as SettingsIcon, Cloud, RefreshCw } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { isElectron } from './services/storage';
 
@@ -32,6 +32,8 @@ const MainLayout: React.FC = () => {
     deleteFolder,
     flushPendingEdits,
     syncNow,
+    isSyncing,
+    settings,
     addToast,
     toasts,
     dismissToast,
@@ -158,39 +160,68 @@ const MainLayout: React.FC = () => {
     window.electronAPI?.closeWindow();
   };
 
+  const isCloudConnected = Boolean(
+    settings.cloudSync?.provider && settings.cloudSync.provider !== 'none'
+  );
+
   return (
     <div
       className={`app-container ${isFocusMode ? 'focus-mode' : ''} ${
         isMobile ? `mobile-layout mobile-view-${mobileView}` : ''
       }`}
     >
-      {isMobile && mobileView !== 'folders' && (
+      {isMobile && (
         <div className="mobile-top-nav">
-          <button
-            type="button"
-            className="mobile-back-btn"
-            onClick={() => {
-              if (mobileView === 'editor') {
-                flushPendingEdits();
-                setMobileView('list');
-              } else {
-                setMobileView('folders');
-              }
-            }}
-          >
-            <ChevronLeft size={18} />
-            <span>{mobileView === 'editor' ? 'Notes' : 'Folders'}</span>
-          </button>
-          {mobileView === 'list' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            {mobileView !== 'folders' ? (
+              <button
+                type="button"
+                className="mobile-back-btn"
+                onClick={() => {
+                  if (mobileView === 'editor') {
+                    flushPendingEdits();
+                    setMobileView('list');
+                  } else {
+                    setMobileView('folders');
+                  }
+                }}
+              >
+                <ChevronLeft size={18} />
+                <span>{mobileView === 'editor' ? 'Notes' : 'Folders'}</span>
+              </button>
+            ) : (
+              <span className="mobile-brand-title">Vector Notes</span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
               type="button"
-              className="mobile-back-btn"
-              onClick={() => setMobileView('folders')}
-              title="All Folders"
+              className={`icon-btn sm ${isCloudConnected ? 'active' : ''}`}
+              onClick={() => {
+                if (isCloudConnected) {
+                  void syncNow(false);
+                } else {
+                  openSettings('cloud');
+                }
+              }}
+              title={isCloudConnected ? 'Sync Now with Cloud' : 'Set up Cloud Sync'}
             >
-              <FolderIcon size={15} />
+              {isSyncing ? (
+                <RefreshCw size={16} className="spin" color="var(--accent)" />
+              ) : (
+                <Cloud size={16} color={isCloudConnected ? 'var(--accent)' : undefined} />
+              )}
             </button>
-          )}
+            <button
+              type="button"
+              className="icon-btn sm"
+              onClick={() => openSettings('general')}
+              title="Settings"
+            >
+              <SettingsIcon size={17} />
+            </button>
+          </div>
         </div>
       )}
 

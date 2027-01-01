@@ -329,26 +329,39 @@ code {
 
 /* Mobile & Android Responsive Layout (single-pane Folders <-> Notes <-> Editor) */
 @media (max-width: 768px) {
-  body {
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
+  html, body, #root {
+    height: 100%;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
   }
 
   .app-container.mobile-layout {
     flex-direction: column;
     height: 100dvh;
     width: 100vw;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    box-sizing: border-box;
+    overflow: hidden;
   }
 
   .mobile-top-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 44px;
+    height: 48px;
     padding: 0 10px;
     background-color: var(--bg-sidebar);
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
+  }
+
+  .mobile-brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+    padding-left: 6px;
   }
 
   .mobile-back-btn {
@@ -383,32 +396,65 @@ code {
     max-width: 100% !important;
     border-right: none;
     flex: 1;
+    min-height: 0;
     height: 100%;
   }
 
+  .mobile-layout .sidebar-header {
+    display: none;
+  }
+
+  .mobile-layout .sidebar-footer {
+    padding-bottom: 8px;
+    height: auto;
+    min-height: 48px;
+  }
+
+  .mobile-layout .editor-toolbar {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding: 0 8px;
+    gap: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-layout .editor-toolbar-actions {
+    flex-shrink: 0;
+  }
+
+  .mobile-layout .toolbar-folder-pill {
+    max-width: 120px;
+  }
+
   .mobile-layout .editor-scroll-area {
-    padding: 18px 16px 110px 16px;
+    padding: 16px 14px 110px 14px;
   }
 
   .mobile-layout .floating-status-pill {
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    bottom: calc(10px + env(safe-area-inset-bottom));
     right: 12px;
   }
 
   .mobile-layout .voice-floating-overlay {
-    bottom: calc(48px + env(safe-area-inset-bottom));
+    bottom: calc(46px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 24px);
   }
 
   .mobile-layout .modal-box {
-    width: calc(100vw - 20px) !important;
+    width: calc(100vw - 16px) !important;
     max-width: 560px !important;
-    max-height: 92dvh !important;
+    max-height: 88dvh !important;
   }
 
   .mobile-layout .settings-tabs {
     overflow-x: auto;
     flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-layout .settings-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .mobile-layout .color-theme-grid {
@@ -417,7 +463,8 @@ code {
 
   .mobile-layout .icon-btn[title='Collapse Sidebar (Ctrl+\\)'],
   .mobile-layout .icon-btn[title*='Focus Mode'],
-  .mobile-layout .icon-btn[title*='Show Notes List'] {
+  .mobile-layout .icon-btn[title*='Show Notes List'],
+  .mobile-layout .win-controls {
     display: none;
   }
 }
